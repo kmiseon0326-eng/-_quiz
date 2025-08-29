@@ -1,0 +1,196 @@
+<script type="text/javascript">
+        var gk_isXlsx = false;
+        var gk_xlsxFileLookup = {};
+        var gk_fileData = {};
+        function filledCell(cell) {
+          return cell !== '' && cell != null;
+        }
+        function loadFileData(filename) {
+        if (gk_isXlsx && gk_xlsxFileLookup[filename]) {
+            try {
+                var workbook = XLSX.read(gk_fileData[filename], { type: 'base64' });
+                var firstSheetName = workbook.SheetNames[0];
+                var worksheet = workbook.Sheets[firstSheetName];
+
+                // Convert sheet to JSON to filter blank rows
+                var jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false, defval: '' });
+                // Filter out blank rows (rows where all cells are empty, null, or undefined)
+                var filteredData = jsonData.filter(row => row.some(filledCell));
+
+                // Heuristic to find the header row by ignoring rows with fewer filled cells than the next row
+                var headerRowIndex = filteredData.findIndex((row, index) =>
+                  row.filter(filledCell).length >= filteredData[index + 1]?.filter(filledCell).length
+                );
+                // Fallback
+                if (headerRowIndex === -1 || headerRowIndex > 25) {
+                  headerRowIndex = 0;
+                }
+
+                // Convert filtered JSON back to CSV
+                var csv = XLSX.utils.aoa_to_sheet(filteredData.slice(headerRowIndex)); // Create a new sheet from filtered array of arrays
+                csv = XLSX.utils.sheet_to_csv(csv, { header: 1 });
+                return csv;
+            } catch (e) {
+                console.error(e);
+                return "";
+            }
+        }
+        return gk_fileData[filename] || "";
+        }
+        </script><!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pronoun Quiz</title>
+    <link href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Comic Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #e0f7ff, #ffe6f0);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        #quiz-container {
+            background: white;
+            border-radius: 1.5rem;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+            padding: 2.5rem;
+            max-width: 28rem;
+            width: 100%;
+            margin: 1rem;
+        }
+        #question {
+            color: #4a4a4a;
+        }
+        #answer-input {
+            border: 2px solid #ff99a3;
+            border-radius: 0.75rem;
+            padding: 0.75rem;
+            width: 100%;
+            transition: border-color 0.3s ease, box-shadow 0.3s ease;
+        }
+        #answer-input:focus {
+            outline: none;
+            border-color: #ff5c6e;
+            box-shadow: 0 0 10px rgba(255, 92, 110, 0.4);
+        }
+        #submit-btn {
+            background: #ff5c6e;
+            color: white;
+            padding: 0.75rem;
+            border-radius: 0.75rem;
+            transition: transform 0.2s ease, background 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+        #submit-btn:hover {
+            transform: scale(1.1);
+            background: #ff3e54;
+        }
+        #feedback {
+            font-size: 1.25rem;
+            font-weight: bold;
+        }
+        #score {
+            color: #4a4a4a;
+            font-size: 1.25rem;
+        }
+    </style>
+</head>
+<body>
+    <div id="quiz-container" class="mx-4">
+        <h1 class="text-3xl font-bold text-center mb-6 text-pink-600">Pronoun Quiz</h1>
+        <div id="question" class="text-lg mb-6"></div>
+        <input id="answer-input" type="text" placeholder="Type your answer" class="mb-6">
+        <button id="submit-btn" class="w-full">Submit <span>🚀</span></button>
+        <div id="feedback" class="mt-6 text-center"></div>
+        <div id="score" class="mt-6 text-center font-bold"></div>
+    </div>
+
+    <script>
+        const questions = [
+            { sentence: "The puppy runs fast; ____ barks loudly.", answer: "It" },
+            { sentence: "She loves her brother; she hugs ____.", answer: "Him" },
+            { sentence: "This hat is Emma’s; it’s ____.", answer: "Hers" },
+            { sentence: "The kids laugh loudly; ____ play outside.", answer: "They" },
+            { sentence: "The ball flies high; ____ bounces well.", answer: "It" },
+            { sentence: "He reads to his sisters; he helps ____.", answer: "Them" },
+            { sentence: "The dog’s ball rolls; ____ fur is soft.", answer: "Its" },
+            { sentence: "This bike is Tom’s; it’s ____.", answer: "His" },
+            { sentence: "My brother and I sing songs; ____ dance too.", answer: "We" },
+            { sentence: "I waved to the team; I like ____.", answer: "Them" },
+            { sentence: "That bag is Lily’s; it’s ____.", answer: "Hers" },
+            { sentence: "The bird’s nest is high; ____ beak is small.", answer: "Its" },
+            { sentence: "She smiled at her cousin; I saw ____.", answer: "Her" },
+            { sentence: "Our team wins games; ____ coach is great.", answer: "Our" },
+            { sentence: "The car’s door opens; ____ hood is shiny.", answer: "Its" },
+            { sentence: "My cousin and I read books; ____ study often.", answer: "We" },
+            { sentence: "My dog is playful; ____ paws are big.", answer: "Its" },
+            { sentence: "The table’s legs broke; ____ surface is smooth.", answer: "Its" },
+            { sentence: "I baked a cake; ____ ate it happily.", answer: "They" },
+            { sentence: "This scarf is Jane’s; it’s ____.", answer: "Hers" }
+        ];
+
+        let currentQuestion = 0;
+        let score = 0;
+
+        const questionElement = document.getElementById('question');
+        const answerInput = document.getElementById('answer-input');
+        const submitBtn = document.getElementById('submit-btn');
+        const feedbackElement = document.getElementById('feedback');
+        const scoreElement = document.getElementById('score');
+
+        function loadQuestion() {
+            if (currentQuestion < questions.length) {
+                questionElement.textContent = `Question ${currentQuestion + 1}: ${questions[currentQuestion].sentence}`;
+                answerInput.value = '';
+                feedbackElement.textContent = '';
+                submitBtn.innerHTML = 'Submit <span>🚀</span>';
+                answerInput.focus();
+            } else {
+                questionElement.textContent = 'Quiz Completed!';
+                answerInput.style.display = 'none';
+                submitBtn.style.display = 'none';
+                feedbackElement.textContent = '';
+                scoreElement.innerHTML = `Final Score: ${score} out of ${questions.length} <span>🎉</span>`;
+            }
+        }
+
+        submitBtn.addEventListener('click', () => {
+            const userAnswer = answerInput.value.trim();
+            if (userAnswer === '') {
+                feedbackElement.innerHTML = 'Please enter an answer! ❌';
+                feedbackElement.className = 'mt-6 text-center text-red-600';
+                return;
+            }
+
+            const correctAnswer = questions[currentQuestion].answer;
+            if (userAnswer.toLowerCase() === correctAnswer.toLowerCase()) {
+                score++;
+                feedbackElement.innerHTML = 'Correct! 😊';
+                feedbackElement.className = 'mt-6 text-center text-green-600';
+            } else {
+                feedbackElement.innerHTML = `Incorrect. The correct answer is "${correctAnswer}". ❌`;
+                feedbackElement.className = 'mt-6 text-center text-red-600';
+            }
+
+            currentQuestion++;
+            setTimeout(loadQuestion, 1000);
+        });
+
+        answerInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                submitBtn.click();
+            }
+        });
+
+        loadQuestion();
+    </script>
+</body>
+</html>
